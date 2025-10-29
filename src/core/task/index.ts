@@ -90,6 +90,7 @@ import { Controller } from "../controller"
 import { StateManager } from "../storage/StateManager"
 import { FocusChainManager } from "./focus-chain"
 import { MessageStateHandler } from "./message-state"
+import { RealtimeMessageQueue } from "./realtime/RealtimeMessageQueue"
 import { TaskState } from "./TaskState"
 import { ToolExecutor } from "./ToolExecutor"
 import { detectAvailableCliTools, updateApiReqMsg } from "./utils"
@@ -178,6 +179,10 @@ export class Task {
 
 	// Message and conversation state
 	messageStateHandler: MessageStateHandler
+
+	// Realtime user message queue
+	private realtimeQueue: RealtimeMessageQueue = new RealtimeMessageQueue()
+	private realtimeConsumer?: Promise<void>
 
 	// Workspace manager
 	workspaceManager?: WorkspaceRootManager
@@ -479,6 +484,62 @@ export class Task {
 		)
 	}
 
+	/**
+	 * Enqueue a realtime user message to be handled as soon as safely possible
+	 */
+	enqueueRealtimeUserMessage(text: string, images?: string[], files?: string[]) {
+		this.realtimeQueue.enqueue({ text, images, files })
+		this.startRealtimeConsumer()
+	}
+
+	/**
+	 * Start the realtime message consumer if not already running
+	 */
+	private startRealtimeConsumer() {
+		if (this.realtimeConsumer) {
+			return // Already running
+		}
+
+		this.realtimeConsumer = this.consumeRealtimeMessages()
+	}
+
+	/**
+	 * Consume realtime messages and inject them as user feedback
+	 */
+	private async consumeRealtimeMessages() {
+		try {
+			for await (const message of this.realtimeQueue) {
+				// Inject as user feedback to maintain tool consistency
+				await this.say("user_feedback", message.text, message.images, message.files)
+
+				// Add to user message content for next API request
+				this.taskState.userMessageContent.push({
+					type: "text",
+					text: message.text,
+				})
+
+				if (message.images && message.images.length > 0) {
+					this.taskState.userMessageContent.push(...formatResponse.imageBlocks(message.images))
+				}
+
+				if (message.files && message.files.length > 0) {
+					const fileContentString = await processFilesIntoText(message.files)
+					this.taskState.userMessageContent.push({
+						type: "text",
+						text: fileContentString,
+					})
+				}
+
+				// Mark that we have new user content ready
+				this.taskState.userMessageContentReady = true
+			}
+		} catch (error) {
+			console.error("Realtime message consumer error:", error)
+		} finally {
+			this.realtimeConsumer = undefined
+		}
+	}
+
 	public resetConsecutiveAutoApprovedRequestsCount(): void {
 		this.taskState.consecutiveAutoApprovedRequestsCount = 0
 	}
@@ -745,7 +806,7 @@ export class Task {
 
 	private async runUserPromptSubmitHook(
 		userContent: UserContent,
-		context: "initial_task" | "resume" | "feedback",
+		context: "initial_task" | "resume" | "feedback", // eslint-disable-line @typescript-eslint/no-unused-vars
 	): Promise<{ shouldContinue: boolean; contextModification?: string; errorMessage?: string }> {
 		const hooksEnabled = featureFlagsService.getHooksEnabled() && this.stateManager.getGlobalSettingsKey("hooksEnabled")
 
@@ -2019,6 +2080,9 @@ export class Task {
 			throw new Error("Cline instance aborted")
 		}
 
+		// Realtime messages are now handled by the consumer coroutine
+		// which injects them as user feedback and adds to userMessageContent
+
 		// Increment API request counter for focus chain list management
 		this.taskState.apiRequestCount++
 		this.taskState.apiRequestsSinceLastTodoUpdate++
@@ -2524,6 +2588,9 @@ export class Task {
 						}
 						break // aborts the stream
 					}
+
+					// Check for realtime user messages (handled by consumer, no interruption needed)
+					// The consumer will inject messages as user feedback and mark userMessageContentReady
 
 					if (this.taskState.didRejectTool) {
 						// userContent has a tool rejection, so interrupt the assistant's response to present the user's feedback

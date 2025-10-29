@@ -345,6 +345,13 @@ export class Controller {
 		}
 	}
 
+	/**
+	 * Public entrypoint to enqueue a realtime user message while a task is running
+	 */
+	enqueueRealtimeUserMessage(text: string, images?: string[], files?: string[]) {
+		this.task?.enqueueRealtimeUserMessage(text, images, files)
+	}
+
 	async updateTelemetrySetting(telemetrySetting: TelemetrySetting) {
 		this.stateManager.setGlobalState("telemetrySetting", telemetrySetting)
 		const isOptedIn = telemetrySetting !== "disabled"
