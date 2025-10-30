@@ -680,6 +680,12 @@ export class Task {
 	}
 
 	async handleWebviewAskResponse(askResponse: ClineAskResponse, text?: string, images?: string[], files?: string[]) {
+		// If we're streaming and the user sends a message, enqueue it for realtime handling
+		if (askResponse === "messageResponse" && this.taskState.isStreaming) {
+			this.enqueueRealtimeUserMessage(text || "", images, files)
+			return
+		}
+
 		this.taskState.askResponse = askResponse
 		this.taskState.askResponseText = text
 		this.taskState.askResponseImages = images

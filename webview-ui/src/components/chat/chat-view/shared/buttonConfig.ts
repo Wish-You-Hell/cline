@@ -180,7 +180,7 @@ export const BUTTON_CONFIGS: Record<string, ButtonConfig> = {
 
 	// Streaming/partial states - disable interaction during streaming
 	partial: {
-		sendingDisabled: true,
+		sendingDisabled: false,
 		enableButtons: true,
 		primaryText: undefined,
 		secondaryText: "Cancel",
@@ -198,7 +198,7 @@ export const BUTTON_CONFIGS: Record<string, ButtonConfig> = {
 		secondaryAction: undefined,
 	},
 	api_req_active: {
-		sendingDisabled: true,
+		sendingDisabled: false,
 		enableButtons: true,
 		primaryText: undefined,
 		secondaryText: "Cancel",

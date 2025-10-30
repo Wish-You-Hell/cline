@@ -72,6 +72,18 @@ export async function activate(context: vscode.ExtensionContext) {
 	const { commands } = ExtensionRegistryInfo
 
 	context.subscriptions.push(
+		vscode.commands.registerCommand(commands.SendRealtimeMessage, async () => {
+			const sidebarInstance = WebviewProvider.getInstance() as VscodeWebviewProvider
+			const value = await vscode.window.showInputBox({ prompt: "Send realtime message to Cline" })
+			if (!value) {
+				return
+			}
+			await sidebarInstance.controller.enqueueRealtimeUserMessage(value)
+			telemetryService.captureButtonClick("command_sendRealtimeMessage", sidebarInstance.controller.task?.ulid)
+		}),
+	)
+
+	context.subscriptions.push(
 		vscode.commands.registerCommand(commands.PlusButton, async () => {
 			console.log("[DEBUG] plusButtonClicked")
 

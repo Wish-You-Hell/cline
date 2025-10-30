@@ -180,6 +180,11 @@
 				"icon": "$(debug-stop)"
 			},
 			{
+				"command": "cline.sendRealtimeMessage",
+				"title": "Send Realtime Message",
+				"category": "Cline"
+			},
+			{
 				"command": "cline.explainCode",
 				"title": "Explain with Cline",
 				"category": "Cline"
